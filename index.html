@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motion 32 · Copilot SDK</title>
+<script>
+  (() => {
+    const param = new URLSearchParams(window.location.search).get("scoutTheme");
+    const theme =
+      param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+  })();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --cp-bg: #f7f4ef;
+  --cp-bg-elevated: #fcfbf8;
+  --cp-surface: #ffffff;
+  --cp-surface-soft: #f5f5f5;
+  --cp-border: #dedede;
+  --cp-border-strong: #919191;
+  --cp-text: #242424;
+  --cp-text-muted: #5c5c5c;
+  --cp-text-soft: #6f6f6f;
+  --cp-accent: #b11f4b;
+  --cp-accent-hover: #9a1a41;
+  --cp-accent-soft: rgba(177, 31, 75, 0.08);
+  --cp-accent-fg: #ffffff;
+  --cp-success: #16a34a;
+  --cp-danger: #dc2626;
+  --cp-warning: #f59e0b;
+  --cp-link: #0078d4;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+  --cp-overlay: rgba(255, 255, 255, 0.8);
+  --cp-panel: rgba(255, 255, 255, 0.86);
+  --cp-panel-strong: rgba(255, 255, 255, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.55);
+  --cp-highlight: rgba(177, 31, 75, 0.12);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --cp-bg: #3d3b3a;
+  --cp-bg-elevated: #343231;
+  --cp-surface: #292929;
+  --cp-surface-soft: #2e2e2e;
+  --cp-border: #474747;
+  --cp-border-strong: #5f5f5f;
+  --cp-text: #dedede;
+  --cp-text-muted: #919191;
+  --cp-text-soft: #b0b0b0;
+  --cp-accent: #fd8ea1;
+  --cp-accent-hover: #fb7b91;
+  --cp-accent-soft: rgba(253, 142, 161, 0.14);
+  --cp-accent-fg: #1a1a1a;
+  --cp-success: #4ade80;
+  --cp-danger: #f87171;
+  --cp-warning: #fbbf24;
+  --cp-link: #4da6ff;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+  --cp-overlay: rgba(41, 41, 41, 0.88);
+  --cp-panel: rgba(41, 41, 41, 0.72);
+  --cp-panel-strong: rgba(41, 41, 41, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.04);
+  --cp-highlight: rgba(253, 142, 161, 0.12);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cp-bg);color:var(--cp-text);font:14px "Segoe UI",Aptos,Calibri,-apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:1240px;margin:auto;padding:24px}
+header,nav,section,footer,.row{display:flex;align-items:center;gap:12px}
+header,section,footer{justify-content:space-between}
+header,nav{flex-wrap:wrap;margin-bottom:16px}
+h1,h2,p{margin:0}
+h1{font-size:28px;letter-spacing:-1px}h1 span,b{color:var(--cp-accent)}
+h2{font-size:17px;letter-spacing:-.4px}
+small,p,footer{color:var(--cp-text-muted);font-size:13px}
+code,.num,#axis{font:12px Consolas,"Courier New",Courier,monospace}
+button,select{font:inherit;font-weight:600;color:inherit;background:var(--cp-surface);border:1px solid var(--cp-border);border-radius:10px;padding:9px 16px;cursor:pointer}
+button:hover,select:hover{border-color:var(--cp-accent)}
+button[aria-pressed=true],#generate{color:var(--cp-accent-fg);background:var(--cp-accent);border-color:var(--cp-accent)}
+button:disabled{opacity:.6;cursor:wait}
+#actions{display:flex;gap:6px;flex-wrap:wrap}
+#source{margin-left:auto}
+.grid{display:grid;grid-template-columns: 4fr 6fr;gap:16px}
+article{min-width:0;border:1px solid var(--cp-border);border-radius:16px;background:var(--cp-surface);padding:20px;box-shadow:0 0 2px rgba(0,0,0,0.12),0 1px 2px rgba(0,0,0,0.14)}
+#stage{display:flex;flex-direction:column}
+#body{width:100%;height:clamp(360px,55vh,540px);flex:auto;background:radial-gradient(var(--cp-border) .8px,transparent .9px) center/20px 20px}
+#status{min-height:40px;margin-top:16px}
+#controls{padding-top:12px;border-top:1px solid var(--cp-border)}
+#legend{width:96px;height:9px;border-radius:8px;background:linear-gradient(90deg,var(--cp-border),var(--cp-link),var(--cp-success),var(--cp-warning),var(--cp-danger))}
+#plot{position:relative;margin:16px 0 8px}
+#heat{position:absolute;top:0;left:92px;width:calc(100% - 138px);height:100%}
+.channel{height:clamp(15px,1.92vh,21px);display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:500}
+.channel:hover{color:var(--cp-accent);background:var(--cp-highlight)}
+#axis{display:flex;justify-content:space-between;margin:0 46px 0 92px;color:var(--cp-text-soft)}
+footer{margin-top:16px;flex-wrap:wrap}
+@media(max-width:850px){.grid{grid-template-columns:1fr}main{padding:12px}article{padding:14px}#source{margin:0}button,select{padding:8px 10px}#body{height:370px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="row"><h1>Motion<span>32</span></h1><small>GitHub Copilot SDK</small></div>
+    <code>01 REQUEST &nbsp;→&nbsp; 32 DECISIONS</code>
+  </header>
+  <nav aria-label="Movement planner">
+    <div id="actions"></div>
+    <select id="source" aria-label="Decision source">
+      <option>Copilot SDK</option><option>Local preview</option>
+    </select>
+    <button id="generate">Generate Walk</button>
+  </nav>
+  <div class="grid">
+    <article id="stage">
+      <section><h2 id="title">Walk</h2><code id="origin">LOCAL PREVIEW</code></section>
+      <canvas id="body" width="740" height="940" aria-label="Animated mannequin colored by simulated effort"></canvas>
+      <section id="controls">
+        <button id="pause">Pause</button>
+        <select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+        <div>Mean effort &nbsp;<b id="mean"></b></div>
+      </section>
+      <p id="status" role="status">Preview running. Choose a movement to request a Copilot plan, or generate Walk.</p>
+    </article>
+    <article>
+      <section><h2>Effort history</h2><div class="row"><small>0%</small><div id="legend"></div><small>100%</small></div></section>
+      <div id="plot"><canvas id="heat" width="960" height="640" aria-label="Four seconds of simulated tension by body part"></canvas><div id="labels"></div></div>
+      <div id="axis"><span>−4 s</span><span>−3</span><span>−2</span><span>−1</span><span>Now</span></div>
+    </article>
+  </div>
+  <footer><span>Simulated effort, not sensor data. Each plan sets peak tension and joint range.</span><span>L / R · mannequin’s left / right</span></footer>
+</main>
+<script type="module">
+import {parts, moves, pose, preview} from "./motion.js";
+const $ = id => document.getElementById(id);
+const ctx = $("body").getContext("2d"), graph = $("heat").getContext("2d");
+const css = getComputedStyle(document.documentElement);
+const color = name => css.getPropertyValue("--cp-" + name).trim();
+const ramp = graph.createLinearGradient(0,0,101,0);
+["border","link","success","warning","danger"].forEach((c,i)=>ramp.addColorStop(i/4,color(c)));
+graph.fillStyle = ramp;
+graph.fillRect(0,0,101,1);
+const pixels = graph.getImageData(0,0,101,1).data;
+const palette = Array.from({length:101},(_,i)=>`rgb(${pixels.slice(i*4,i*4+3).join(",")})`);
+const outline = color("surface"), ink = color("text");
+const numbers = parts.map(name=>{
+  const row = document.createElement("div");
+  row.className = "channel";
+  const number = document.createElement("span");
+  number.className = "num";
+  row.append(name,number);
+  $("labels").append(row);
+  return number;
+});
+let move = "Walk", plan = preview, phase = 0, paused = false, last = performance.now(), elapsed = 0;
+const history = [];
+function draw(frame) {
+  const {sides,hip,waist,chest,neck,head,offset,height,effort} = frame;
+  const scale = Math.min(ctx.canvas.clientWidth/370,ctx.canvas.clientHeight/470);
+  const dx = ctx.canvas.width/ctx.canvas.clientWidth, dy = ctx.canvas.height/ctx.canvas.clientHeight;
+  ctx.resetTransform();
+  ctx.clearRect(0,0,740,940);
+  ctx.setTransform(dx*scale,0,0,dy*scale,370-185*dx*scale,470-235*dy*scale);
+  ctx.fillStyle = color("border");
+  ctx.beginPath();
+  ctx.ellipse(185,436,100-height*.55,7,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.translate(0,offset);
+  function segment(a,b,width,index) {
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(a.x,a.y);
+    ctx.lineTo(b.x,b.y);
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = width+3;
+    ctx.stroke();
+    ctx.strokeStyle = palette[effort[index]];
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  function joint(p,w,i){segment(p,p,w,i)}
+  function leg({root,knee,ankle,heel,toe,i}) {
+    segment(root,knee,31,i+7);
+    segment(knee,ankle,22,i+9);
+    segment(heel,toe,16,i+11);
+    segment(ankle,heel,15,i+10);
+    joint(knee,22,i+8);
+    joint(root,26,i+6);
+  }
+  function arm({shoulder,elbow,wrist,palm,hand,i}) {
+    segment(shoulder,elbow,21,i+1);
+    segment(elbow,wrist,17,i+3);
+    segment(palm,hand,15,i+5);
+    segment(wrist,palm,13,i+4);
+    joint(elbow,17,i+2);
+    joint(shoulder,25,i);
+  }
+  leg(sides[0]); arm(sides[0]);
+  segment(neck,chest,21,1);
+  segment(hip,waist,43,5);
+  segment(waist,chest,57,3);
+  const front = p=>({x:p.x+14,y:p.y});
+  segment(front(hip),front(waist),24,4);
+  segment(front(waist),front(chest),36,2);
+  segment(sides[0].root,sides[1].root,43,6);
+  joint({x:hip.x-15,y:hip.y},32,7);
+  segment(head,{x:head.x+2,y:head.y-10},42,0);
+  ctx.fillStyle = ink;
+  ctx.beginPath();ctx.roundRect(head.x+6,head.y-10,16,6,3);ctx.fill();
+  leg(sides[1]); arm(sides[1]);
+}
+function plot(values) {
+  history.push(values);
+  if(history.length>80) history.shift();
+  graph.clearRect(0,0,960,640);
+  history.forEach((column,x)=>column.forEach((v,y)=>{
+    graph.fillStyle = palette[v];
+    graph.fillRect((80-history.length+x)*12,y*20,11,18);
+  }));
+  values.forEach((v,i)=>{
+    numbers[i].textContent = v+"%";
+    numbers[i].title = `Peak plan: ${plan[i]}%`;
+  });
+  $("mean").textContent = Math.round(values.reduce((a,b)=>a+b)/32)+"%";
+}
+function render() {
+  const frame = pose(move,phase,plan);
+  draw(frame);
+  if(elapsed>=.05 || !history.length) {
+    plot(frame.effort);
+    elapsed %= .05;
+  }
+}
+function animate(now) {
+  const dt = Math.min(.1,(now-last)/1000);
+  last = now;
+  if(!paused) {
+    phase += dt*moves[move]*Math.PI*2*Number($("speed").value);
+    elapsed += dt;
+    render();
+  }
+  requestAnimationFrame(animate);
+}
+function updateControls() {
+  for(const button of $("actions").children) button.setAttribute("aria-pressed",button.textContent===move);
+  $("title").textContent = move;
+  $("generate").textContent = `Generate ${move}`;
+  $("generate").hidden = $("source").selectedIndex===1;
+  $("pause").textContent = paused ? "Play" : "Pause";
+}
+async function choose(next) {
+  const local = $("source").selectedIndex===1;
+  const start = performance.now();
+  const controls = document.querySelectorAll("nav button,nav select");
+  controls.forEach(el=>el.disabled=true);
+  try {
+    let result;
+    if(!local) {
+      $("status").textContent = `Planning ${next} with Copilot… Current motion continues.`;
+      const response = await fetch(`/plan/${next}`,{method:"POST"});
+      if(!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`);
+      result = await response.json();
+    }
+    plan = local ? preview : result.plan;
+    move = next;
+    phase = elapsed = 0;
+    history.length = 0;
+    paused = false;
+    $("origin").textContent = local ? "LOCAL PREVIEW" : "COPILOT SDK";
+    $("status").textContent = local ? "Using local reference values. No model calls." :
+      `${result.model} · 32 decisions in ${((performance.now()-start)/1000).toFixed(1)} s. Hover a percentage to see its peak.`;
+    render();
+  } catch(error) {
+    $("status").textContent = `${next}: ${error.message} Still showing ${move}.`;
+  } finally {
+    controls.forEach(el=>el.disabled=false);
+    updateControls();
+  }
+}
+for(const name of Object.keys(moves)){
+  const button = document.createElement("button");
+  button.textContent = name;
+  button.onclick = ()=>choose(name);
+  $("actions").append(button);
+}
+$("generate").onclick = ()=>choose(move);
+$("source").onchange = ()=>choose(move);
+$("pause").onclick = ()=>{paused=!paused;updateControls()};
+window.onresize = ()=>draw(pose(move,phase,plan));
+updateControls();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

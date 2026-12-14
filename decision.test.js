@@ -1,8 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {once} from "node:events";
+import {createServer} from "node:http";
+import {setTimeout as wait} from "node:timers/promises";
 import {compare} from "./benchmark.js";
-import {decisionPlan, movementContext, scorePlan} from "./decision.js";
-import {parts, preview} from "./motion.js";
+import {decisionPlan, ModelTransport, movementContext, scorePlan} from "./decision.js";
+import {activeRegions, parts, preview, regionPlan} from "./motion.js";
+
+test("model requests reuse the same socket across a pause between movements", async t=>{
+  const noProxy = process.env.no_proxy;
+  process.env.no_proxy = "127.0.0.1";
+  t.after(()=>{
+    if (noProxy === undefined) delete process.env.no_proxy;
+    else process.env.no_proxy = noProxy;
+  });
+
+  const sockets = [];
+  // Don't let a server-provided Keep-Alive timeout override the client's idle limit.
+  const server = createServer({keepAliveTimeout:0}, (req,res)=>{
+    sockets.push(req.socket);
+    req.resume();
+    res.end("ok");
+  });
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  t.after(()=>server.close());
+
+  const transport = new ModelTransport();
+  const send = async ()=>{
+    const request = new Request(`http://127.0.0.1:${server.address().port}`,{method:"POST",body:"Walk"});
+    const response = await transport.sendRequest(request,{signal:request.signal});
+    assert.equal(await response.text(),"ok");
+  };
+  await send();
+  await wait(7350);
+  await send();
+  assert.equal(sockets.length,2);
+  assert.ok(sockets[0] === sockets[1], "The second request opened a new connection.");
+});
 
 test("score plans scale fractional levels and reject partial, refused or misordered answers", () => {
   const answers = parts.map((_,i)=>({kind:"score",name:`part${i}`,score:0}));
@@ -30,6 +65,24 @@ test("one-shot and live movement plans use a single stateless Decision 1.1 call 
   assert.match(calls[1].context.text,/Run.*mean effort 0%, speed 1\.5x/);
   client.decisions.ask = async ()=>({model:"other"});
   await assert.rejects(decisionPlan(client,"Walk"),/Unexpected decision model/);
+});
+
+test("a reduced budget asks only for active regions and distinguishes zero effort from passive", async () => {
+  const client = {decisions:{async ask({model,questions}) {
+    assert.equal(questions.length,2);
+    assert.match(questions[0].instructions,/L Upper arm/);
+    assert.match(questions[1].instructions,/R Upper arm/);
+    return {model,answers:questions.map(({name},i)=>({name,kind:"score",score:i*3}))};
+  }}};
+  const arms = activeRegions("Reach",2);
+  const result = await decisionPlan(client,movementContext("Reach"),arms);
+  assert.deepEqual(result.plan,[0,75]);
+  const plan = regionPlan(arms,result.plan);
+  assert.equal(plan[parts.indexOf("L Upper arm")],0);
+  assert.equal(plan[parts.indexOf("R Upper arm")],75);
+  assert.equal(plan[parts.indexOf("L Thigh")],null);
+  assert.throws(()=>regionPlan(arms,[40]),/exactly 2/);
+  assert.throws(()=>activeRegions("Walk",3),/Invalid/);
 });
 
 test("each pair shares feedback, batches all regions and reuses one session", async () => {

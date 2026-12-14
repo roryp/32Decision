@@ -75,70 +75,106 @@ h1,h2,p{margin:0}
 h1{font-size:28px;letter-spacing:-1px}h1 span,b{color:var(--cp-accent)}
 h2{font-size:17px;letter-spacing:-.4px}
 small,p,footer{color:var(--cp-text-muted);font-size:13px}
-code,.num,#axis{font:12px Consolas,"Courier New",Courier,monospace}
+.num,.delta,#axis,#callAxis{font:12px Consolas,"Courier New",Courier,monospace}
 button,select{font:inherit;font-weight:600;color:inherit;background:var(--cp-surface);border:1px solid var(--cp-border);border-radius:10px;padding:9px 16px;cursor:pointer}
 button:hover,select:hover{border-color:var(--cp-accent)}
-button[aria-pressed=true],#generate{color:var(--cp-accent-fg);background:var(--cp-accent);border-color:var(--cp-accent)}
-button:disabled{opacity:.6;cursor:wait}
+button[aria-pressed=true],#settingsToggle[aria-expanded=true]{color:var(--cp-accent);background:var(--cp-accent-soft);border-color:var(--cp-accent)}
+#live{color:var(--cp-accent-fg);background:var(--cp-accent);border-color:var(--cp-accent)}
+#live:hover{background:var(--cp-accent-hover)}
+button:disabled,select:disabled{opacity:.6;cursor:default}
+#aiControls,#settings{flex-wrap:wrap}
+#settings:not([hidden]){display:flex;align-items:center;gap:20px;margin-bottom:16px;padding:16px;background:var(--cp-surface);border:1px solid var(--cp-border);border-radius:16px}
+nav{justify-content:space-between}
 #actions{display:flex;gap:6px;flex-wrap:wrap}
-#source{margin-left:auto}
 .grid{display:grid;grid-template-columns: 4fr 6fr;gap:16px}
 article{min-width:0;border:1px solid var(--cp-border);border-radius:16px;background:var(--cp-surface);padding:20px;box-shadow:0 0 2px rgba(0,0,0,0.12),0 1px 2px rgba(0,0,0,0.14)}
 #stage{display:flex;flex-direction:column}
 #body{width:100%;height:clamp(360px,55vh,540px);flex:auto;background:radial-gradient(var(--cp-border) .8px,transparent .9px) center/20px 20px}
-#status{min-height:40px;margin-top:16px}
-#controls{padding-top:12px;border-top:1px solid var(--cp-border)}
+#hint{margin:6px 0 12px;line-height:1.5}
+#origin{font-weight:600;color:var(--cp-accent)}
+#status{line-height:1.5}
+#controls{padding-top:12px;border-top:1px solid var(--cp-border);gap:16px}
 #legend{width:96px;height:9px;border-radius:8px;background:linear-gradient(90deg,var(--cp-border),var(--cp-link),var(--cp-success),var(--cp-warning),var(--cp-danger))}
+#chart{--readout:46px}
+#chart.decisions{--readout:84px}
+#chart section{flex-wrap:wrap}
+#switchChart{font-size:12px;padding:6px 10px}
+#replyInfo{display:flex;justify-content:space-between;gap:8px;margin-top:12px;flex-wrap:wrap}
+#replyInfo small:last-child{margin-left:auto}
 #plot{position:relative;margin:16px 0 8px}
-#heat{position:absolute;top:0;left:92px;width:calc(100% - 138px);height:100%}
+#heat{position:absolute;top:0;left:92px;width:calc(100% - 92px - var(--readout));height:100%}
 .channel{height:clamp(15px,1.92vh,21px);display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:500}
-.channel:hover{color:var(--cp-accent);background:var(--cp-highlight)}
-#axis{display:flex;justify-content:space-between;margin:0 46px 0 92px;color:var(--cp-text-soft)}
+.channel.passive,.delta{color:var(--cp-text-soft)}
+.channel.highlight{color:var(--cp-accent);background:var(--cp-highlight)}
+.num{margin-left:auto}
+.delta{width:38px;text-align:right}
+.delta.changed{color:var(--cp-accent);font-weight:700}
+#axis,#callAxis{margin:0 var(--readout) 0 92px;color:var(--cp-text-soft)}
+#axis{display:flex;justify-content:space-between}
+#callAxis{display:grid;text-align:center}
+#chart:not(.decisions) :is(#callAxis,#replyInfo,.delta),#chart.decisions #axis{display:none}
 footer{margin-top:16px;flex-wrap:wrap}
-@media(max-width:850px){.grid{grid-template-columns:1fr}main{padding:12px}article{padding:14px}#source{margin:0}button,select{padding:8px 10px}#body{height:370px}}
+@media(max-width:850px){main{padding:12px}article{padding:14px}button,select{padding:8px 10px}#body{height:370px}}
+@media(max-width:740px){.grid{grid-template-columns:1fr}}
+@media(max-width:520px){#budget{order:1;width:100%}#actions{gap:4px}#actions button{padding:8px}}
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div class="row"><h1>Motion<span>32</span></h1><small>GitHub Copilot SDK · Decision API</small></div>
-    <code>32 DECISIONS PER SDK REQUEST</code>
+    <h1>Motion<span>32</span></h1>
+    <div class="row" id="aiControls">
+      <small id="budget"></small>
+      <button id="live" aria-describedby="budget">Start AI updates</button>
+      <button id="settingsToggle" aria-expanded="false" aria-controls="settings">Settings</button>
+    </div>
   </header>
-  <nav aria-label="Movement planner">
+  <div id="settings" hidden>
+    <label class="row">AI updates per run
+      <select id="limit">
+        <option value="1">Once</option><option value="2" selected>2</option><option value="5">5</option>
+        <option value="10">10</option><option value="32">32</option>
+      </select>
+    </label>
+    <label class="row">Playback speed
+      <select id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+    </label>
+  </div>
+  <nav aria-label="Movement">
     <div id="actions"></div>
-    <select id="source" aria-label="Decision source">
-      <option>Microsoft Decision 1.1</option><option>Local preview</option>
-    </select>
-    <button id="generate">Generate Walk</button>
+    <label class="row"><strong>Active body parts</strong>
+      <select id="detail">
+        <option value="2">2 · Robot</option><option value="5">5 · Stiff</option>
+        <option value="10">10 · Stepped</option><option value="32" selected>32 · Smooth</option>
+      </select>
+    </label>
   </nav>
   <div class="grid">
     <article id="stage">
-      <section><h2 id="title">Walk</h2><code id="origin">LOCAL PREVIEW</code></section>
-      <section style="margin-top:12px">
-        <button id="live">Start live SDK</button>
-        <select id="limit" aria-label="Live request limit">
-          <option value="2">2 calls</option><option value="5">5 calls</option><option value="10">10 calls</option>
-        </select>
-      </section>
-      <small>Uses Copilot credits. Adjust speed to guide the next update.</small>
+      <section><h2 id="title">Walk</h2><small id="origin">Preview</small></section>
+      <p id="hint"></p>
       <canvas id="body" width="740" height="940" aria-label="Animated mannequin colored by simulated effort"></canvas>
       <section id="controls">
         <button id="pause">Pause</button>
-        <select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
-        <div>Mean effort &nbsp;<b id="mean"></b></div>
+        <p id="status" role="status"></p>
       </section>
-      <p id="status" role="status">Preview running. Choose a movement to request a Copilot plan, or generate Walk.</p>
     </article>
-    <article>
-      <section><h2>Effort history</h2><div class="row"><small>0%</small><div id="legend"></div><small>100%</small></div></section>
+    <article id="chart">
+      <section>
+        <h2 id="chartTitle">Effort over time</h2>
+        <button id="switchChart" hidden>Show effort</button>
+        <div class="row"><small>0%</small><div id="legend"></div><small>100%</small></div>
+      </section>
+      <div id="replyInfo"><small id="replySummary"></small><small title="Latest score and change since the previous update">Score &nbsp; Change</small></div>
       <div id="plot"><canvas id="heat" width="960" height="640" aria-label="Four seconds of simulated tension by body part"></canvas><div id="labels"></div></div>
       <div id="axis"><span>−4 s</span><span>−3</span><span>−2</span><span>−1</span><span>Now</span></div>
+      <div id="callAxis"></div>
     </article>
   </div>
-  <footer><span>Simulated effort, not sensor data. Each plan sets peak tension and joint range.</span><span>L / R · mannequin’s left / right</span></footer>
+  <footer><span>Gray parts follow along. Hover a row to find that body part.</span><span>Powered by Microsoft Decision 1.1</span></footer>
 </main>
 <script type="module">
-import {parts, moves, pose, preview} from "./motion.js";
+import {activeRegions, parts, moves, pose, preview, regionPlan} from "./motion.js";
 const $ = id => document.getElementById(id);
 const ctx = $("body").getContext("2d"), graph = $("heat").getContext("2d");
 const css = getComputedStyle(document.documentElement);
@@ -149,18 +185,23 @@ graph.fillStyle = ramp;
 graph.fillRect(0,0,101,1);
 const pixels = graph.getImageData(0,0,101,1).data;
 const palette = Array.from({length:101},(_,i)=>`rgb(${pixels.slice(i*4,i*4+3).join(",")})`);
-const outline = color("surface"), ink = color("text");
+const outline = color("surface"), ink = color("text"), passive = color("border"), accent = color("accent");
+const shade = value => value===null ? passive : palette[value];
 const numbers = parts.map(name=>{
   const row = document.createElement("div");
   row.className = "channel";
   const number = document.createElement("span");
   number.className = "num";
-  row.append(name,number);
+  const delta = document.createElement("span");
+  delta.className = "delta";
+  row.append(name,number,delta);
   $("labels").append(row);
-  return number;
+  return {row,number,delta};
 });
 let move = "Walk", plan = preview, phase = 0, paused = false, last = performance.now(), elapsed = 0;
-const history = [];
+const history = [], replies = [];
+let showingReplies = false, liveLimit = 0, highlighted = -1, currentRun;
+const detail = () => Number($("detail").value);
 function draw(frame) {
   const {sides,hip,waist,chest,neck,head,offset,height,effort} = frame;
   const scale = Math.min(ctx.canvas.clientWidth/370,ctx.canvas.clientHeight/470);
@@ -178,10 +219,10 @@ function draw(frame) {
     ctx.beginPath();
     ctx.moveTo(a.x,a.y);
     ctx.lineTo(b.x,b.y);
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = width+3;
+    ctx.strokeStyle = index===highlighted ? accent : outline;
+    ctx.lineWidth = width+(index===highlighted ? 9 : 3);
     ctx.stroke();
-    ctx.strokeStyle = palette[effort[index]];
+    ctx.strokeStyle = shade(effort[index]);
     ctx.lineWidth = width;
     ctx.stroke();
   }
@@ -216,26 +257,99 @@ function draw(frame) {
   ctx.beginPath();ctx.roundRect(head.x+6,head.y-10,16,6,3);ctx.fill();
   leg(sides[1]); arm(sides[1]);
 }
-function plot(values) {
-  history.push(values);
-  if(history.length>80) history.shift();
+function paintChart() {
+  const columns = showingReplies ? replies.map(reply=>reply.plan) : history;
+  const slots = showingReplies ? liveLimit : 80;
+  const width = graph.canvas.width/slots;
+  const start = showingReplies ? 0 : slots-columns.length;
   graph.clearRect(0,0,960,640);
-  history.forEach((column,x)=>column.forEach((v,y)=>{
-    graph.fillStyle = palette[v];
-    graph.fillRect((80-history.length+x)*12,y*20,11,18);
+  if (showingReplies) {
+    graph.fillStyle = color("surface-soft");
+    for(let i=columns.length;i<slots;i++) graph.fillRect(i*width,0,width-2,640);
+  }
+  columns.forEach((column,x)=>column.forEach((v,y)=>{
+    graph.fillStyle = shade(v);
+    graph.fillRect((start+x)*width,y*20,width-(showingReplies ? 2 : 1),18);
   }));
-  values.forEach((v,i)=>{
-    numbers[i].textContent = v+"%";
-    numbers[i].title = `Peak plan: ${plan[i]}%`;
+  const latest = columns.at(-1), previous = columns.at(-2);
+  if (showingReplies && latest) {
+    graph.lineWidth = 4;
+    graph.strokeStyle = accent;
+    graph.strokeRect((columns.length-1)*width+2,2,width-6,636);
+  }
+  numbers.forEach(({row,number,delta},i)=>{
+    const v = latest?.[i], peak = showingReplies ? v : plan[i];
+    row.classList.toggle("passive",v==null);
+    number.textContent = v==null ? "—" : `${v}%`;
+    number.title = peak==null ? (latest ? "Inactive" : "Waiting for AI") : `Peak effort: ${peak}%`;
+    if (showingReplies) {
+      const diff = previous && previous[i]!==null && v!==null ? v-previous[i] : null;
+      delta.textContent = diff===null ? "—" : (diff>0 ? "+" : "")+diff;
+      delta.classList.toggle("changed",diff!==null && diff!==0);
+    }
   });
-  $("mean").textContent = mean(values)+"%";
 }
-const mean = values => Math.round(values.reduce((a,b)=>a+b)/values.length);
+function showReplies(show) {
+  showingReplies = show;
+  $("chart").classList.toggle("decisions",show);
+  $("chartTitle").textContent = show ? "AI scores" : "Effort over time";
+  $("switchChart").textContent = show ? "Show effort" : "Show AI scores";
+  $("heat").title = "";
+  $("heat").setAttribute("aria-label",show ? "One column per AI update, by body part" : "Four seconds of simulated effort by body part");
+  paintChart();
+}
+function beginReplies(limit) {
+  liveLimit = limit;
+  replies.length = 0;
+  $("switchChart").hidden = true;
+  $("replySummary").textContent = "Waiting for the first update…";
+  $("callAxis").style.gridTemplateColumns = `repeat(${limit},minmax(0,1fr))`;
+  $("callAxis").replaceChildren(...Array.from({length:limit},(_,i)=>{
+    const tick = document.createElement("span");
+    if (limit<=10 || !i || (i+1)%8===0) tick.textContent = i+1;
+    return tick;
+  }));
+  showReplies(limit>1);
+}
+function addReply(reply) {
+  const previous = replies.at(-1);
+  replies.push(reply);
+  const changed = previous ? reply.plan.filter((v,i)=>v!==previous.plan[i]).length : 0;
+  const note = previous ? `${changed} ${changed===1 ? "part" : "parts"} changed` : "First update";
+  $("replySummary").textContent = `One column per update · ${note}`;
+  if (showingReplies) paintChart();
+}
+$("switchChart").onclick = ()=>showReplies(!showingReplies);
+function highlight(index) {
+  if(index===highlighted) return;
+  numbers[highlighted]?.row.classList.remove("highlight");
+  highlighted = index;
+  numbers[index]?.row.classList.add("highlight");
+  if(paused) draw(pose(move,phase,plan));
+}
+$("plot").onpointermove = event=>{
+  const rect = $("plot").getBoundingClientRect();
+  highlight(Math.floor((event.clientY-rect.top)*parts.length/rect.height));
+};
+$("plot").onpointerleave = ()=>highlight(-1);
+$("heat").onpointermove = event=>{
+  if (!showingReplies) return;
+  const x = Math.floor(event.offsetX*liveLimit/graph.canvas.clientWidth);
+  const y = Math.floor(event.offsetY*parts.length/graph.canvas.clientHeight);
+  const v = replies[x]?.plan[y];
+  $("heat").title = v===undefined ? "" : `${replies[x].move} · Update ${x+1} · ${parts[y]}: ${v===null ? "inactive" : v+"%"}`;
+};
+function mean(values) {
+  const active = values.filter(v=>v!==null);
+  return Math.round(active.reduce((a,b)=>a+b)/active.length);
+}
 function render() {
   const frame = pose(move,phase,plan);
   draw(frame);
   if(elapsed>=.05 || !history.length) {
-    plot(frame.effort);
+    history.push(frame.effort);
+    if(history.length>80) history.shift();
+    if (!showingReplies) paintChart();
     elapsed %= .05;
   }
 }
@@ -252,98 +366,111 @@ function animate(now) {
 function updateControls() {
   for(const button of $("actions").children) button.setAttribute("aria-pressed",button.textContent===move);
   $("title").textContent = move;
-  $("generate").textContent = `Generate ${move}`;
-  $("generate").hidden = $("source").selectedIndex===1;
+  const count = Number($("limit").value);
+  $("budget").textContent = `${count} ${count===1 ? "update" : "updates"} · Uses Copilot credits`;
+  $("live").textContent = currentRun ? "Stop updates" : count===1 ? "Update once" : "Start AI updates";
+  $("live").disabled = !!currentRun?.stopped;
+  $("limit").disabled = $("pause").disabled = !!currentRun;
   $("pause").textContent = paused ? "Play" : "Pause";
 }
-async function requestPlan(next, headers) {
+async function requestPlan(next, runId) {
+  const count = detail(), regions = activeRegions(next,count);
+  const headers = {"X-Decisions":String(count)};
+  if (runId) {
+    headers["X-Run"] = runId;
+    headers["X-Effort"] = String(mean(pose(next,phase,plan).effort));
+    headers["X-Speed"] = $("speed").value;
+  }
   const start = performance.now();
   const response = await fetch(`/plan/${next}`,{method:"POST",headers});
   if(!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`);
-  const {model,plan} = await response.json();
-  return {model,plan,ms:Math.round(performance.now()-start)};
+  const result = await response.json();
+  return {move:next,count,plan:regionPlan(regions,result.plan),ms:Math.round(performance.now()-start)};
 }
-const planner = document.querySelectorAll("nav button,nav select");
-let running = false;
+const matchesSelection = result => result.move===move && result.count===detail();
 $("live").onclick = async ()=>{
-  if(running) {
-    running = false;
+  if(currentRun) {
+    currentRun.stopped = true;
     $("live").disabled = true;
-    $("status").textContent = "Stopping after the current request. No further calls.";
+    $("status").textContent = "Stopping updates…";
     return;
   }
-  running = true;
+  const limit = Number($("limit").value);
+  currentRun = {id:limit>1 ? crypto.randomUUID() : null,stopped:false};
   paused = false;
   updateControls();
-  const limit = Number($("limit").value), run = crypto.randomUUID();
-  const controls = [...planner,$("limit"),$("pause")];
-  controls.forEach(el=>el.disabled=true);
-  $("live").textContent = "Stop live";
-  let completed = 0, latest = "";
+  beginReplies(limit);
   try {
-    while(running && completed < limit) {
-      const speed = $("speed").value;
-      const effort = mean(pose(move,phase,plan).effort);
-      $("status").textContent = `${latest} Request ${completed+1}/${limit}: ${effort}% effort at ${speed}×.`;
-      const result = await requestPlan(move,{"X-Run":run,"X-Effort":String(effort),"X-Speed":speed});
-      if(!running) break;
-      plan = result.plan;
-      completed++;
-      $("source").selectedIndex = 0;
-      $("origin").textContent = "DECISION API";
-      latest = `${result.model} · ${completed}/${limit} updates · ${result.ms} ms.`;
+    while(replies.length<limit) {
+      $("status").textContent = limit===1 ? `Updating ${move}…` : `Getting update ${replies.length+1} of ${limit}…`;
+      const result = await requestPlan(move,currentRun.id);
+      if(currentRun.stopped) break;
+      addReply(result);
+      // Keep older replies on the timeline without applying them to a different movement.
+      if(matchesSelection(result)) {
+        plan = result.plan;
+        $("origin").textContent = "AI updated";
+        if (!showingReplies) paintChart();
+      }
     }
-    $("status").textContent = `${latest} Live ${running ? "complete" : "stopped"}.`;
+    const lastReply = replies.at(-1);
+    if(currentRun.stopped) $("status").textContent = "AI updates stopped. The animation keeps playing.";
+    else if(!matchesSelection(lastReply)) $("status").textContent = "Your new selection is in preview. Start again to update it.";
+    else $("status").textContent = limit===1 ? `Updated ${move} in ${lastReply.ms} ms.` :
+      `${limit} updates complete. Last update: ${lastReply.ms} ms.`;
   } catch(error) {
-    $("status").textContent = `Live stopped after ${completed} updates: ${error.message}`;
+    $("status").textContent = `AI updates stopped: ${error.message}`;
   } finally {
-    running = false;
-    controls.forEach(el=>el.disabled=false);
-    $("live").disabled = false;
-    $("live").textContent = "Start live SDK";
+    currentRun = null;
+    if (!replies.length || !matchesSelection(replies.at(-1))) showReplies(false);
+    $("switchChart").hidden = !replies.length;
     updateControls();
   }
 };
-async function choose(next) {
-  const local = $("source").selectedIndex===1;
-  const controls = [...planner,$("live")];
-  controls.forEach(el=>el.disabled=true);
-  try {
-    let result;
-    if(!local) {
-      $("status").textContent = `Planning ${next} with Microsoft Decision 1.1… Current motion continues.`;
-      result = await requestPlan(next);
-    }
-    plan = local ? preview : result.plan;
-    move = next;
-    phase = elapsed = 0;
-    history.length = 0;
-    paused = false;
-    $("origin").textContent = local ? "LOCAL PREVIEW" : "DECISION API";
-    $("status").textContent = local ? "Using local reference values. No model calls." :
-      `${result.model} · 32 decisions in ${result.ms} ms. Hover a percentage to see its peak.`;
-    render();
-  } catch(error) {
-    $("status").textContent = `${next}: ${error.message} Still showing ${move}.`;
-  } finally {
-    controls.forEach(el=>el.disabled=false);
-    updateControls();
+function previewMove(next) {
+  if (move!==next) phase = 0;
+  move = next;
+  const regions = activeRegions(move,detail());
+  plan = regionPlan(regions,regions.map(i=>preview[i]));
+  history.length = 0;
+  elapsed = 0;
+  paused = false;
+  $("origin").textContent = "Preview";
+  const reach = move==="Reach";
+  $("hint").textContent = {
+    2:reach ? "Only the upper arms move. The elbows stay straight." : "Only the thighs move. The knees stay straight.",
+    5:reach ? "The elbows can bend, but the wrists stay stiff." : "The knees can bend, but the arms stay stiff.",
+    10:"More parts move together, but you can still see the steps.",
+    32:"All 32 parts move smoothly. Try 2 to see the difference."
+  }[detail()];
+  if (!currentRun) {
+    $("switchChart").hidden = true;
+    showReplies(false);
+    $("status").textContent = "Preview is free. AI updates adjust how hard each colored part works.";
+  } else if (!currentRun.stopped) {
+    $("status").textContent = "Previewing your change. The next update uses this setting.";
   }
+  updateControls();
+  render();
 }
 for(const name of Object.keys(moves)){
   const button = document.createElement("button");
   button.textContent = name;
-  button.onclick = ()=>choose(name);
+  button.onclick = ()=>previewMove(name);
   $("actions").append(button);
 }
-$("generate").onclick = ()=>choose(move);
-$("source").onchange = ()=>choose(move);
+$("detail").onchange = ()=>previewMove(move);
+$("limit").onchange = updateControls;
+$("settingsToggle").onclick = ()=>{
+  $("settings").hidden = !$("settings").hidden;
+  $("settingsToggle").setAttribute("aria-expanded",String(!$("settings").hidden));
+};
 $("pause").onclick = ()=>{paused=!paused;updateControls()};
 document.addEventListener("visibilitychange",()=>{
-  if(document.hidden && running) $("live").click();
+  if(document.hidden && currentRun) $("live").click();
 });
 window.onresize = ()=>draw(pose(move,phase,plan));
-updateControls();
+previewMove(move);
 requestAnimationFrame(animate);
 </script>
 </body>

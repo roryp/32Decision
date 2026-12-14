@@ -1,12 +1,13 @@
 # Motion32
 
-Motion32 uses **Microsoft Decision 1.1** (`microsoft-decision-1-1`) for every
-generated movement and live update. One Copilot SDK [Decision API](https://blog.github.com/changelog/2026-12-12-decision-models-in-github-copilot-cli-and-sdk/)
-call scores all 32 body regions. The app never creates a chat session.
+Pick a movement, choose how many body parts are active, and see how the
+mannequin moves. Try **Run** with **2** active parts, then switch to **32**.
+Previewing is free. **Start AI updates** asks AI to adjust the effort of
+each colored part.
 
-[![Motion32 walks, runs, jumps, crouches and reaches alongside a live heat map of all 32 body regions.](demo/motion32.webp)](demo/motion32.webm)
+[![Motion32 walks, jumps, crouches, reaches and runs, then changes from a stiff two-region run to full 32-region control. Each live reply adds a heat-map column.](demo/motion32.webp)](demo/motion32.webm)
 
-[Watch the 44-second video (WebM)](demo/motion32.webm) · [Playwright recording script (five live calls)](demo/motion32.js)
+[Watch the 54-second video (WebM)](demo/motion32.webm) · [Playwright recording script (15 API calls)](demo/motion32.js)
 
 ## Run
 
@@ -23,42 +24,58 @@ models in our tests. On Windows, for example:
 npm start -- (Get-Command copilot.exe).Source
 ```
 
-## Generate and animate
+## Try it
 
-The initial walk is a local preview. Click **Generate Walk** or a movement
-to request one plan. Switching from local preview to **Microsoft Decision 1.1**
-also requests the current movement. Each request may use Copilot credits.
-The status shows the browser's round-trip time in milliseconds.
-Failed requests leave the previous plan visible; check the terminal for details.
+1. **Pick a move.** Walk, run, jump, crouch or reach. The preview starts immediately.
+2. **Choose active body parts.** At 2, the runner swings stiff legs. At 5, the knees bend. At 10, the arms join in. At 32, the motion is smooth. Gray parts follow along without their own score.
+3. **Start AI updates** when you want real scores. Each update uses one request and may use Copilot credits. The default is two updates. Change the move or active parts during a run to guide the next update.
 
-**Start live SDK** runs a bounded feedback loop for the current movement.
-Choose 2, 5 or 10 requests (each may use credits). Each request sends the
-current simulated mean effort and playback speed with the movement name.
-Change speed during a request to influence the next one. Each validated reply
-replaces all 32 peaks without resetting animation phase or graph history.
-Stop or hide the tab to prevent further calls; an in-flight call can still
-be billed and its result is discarded. Each call is independent. The SDK
-does not run at animation frame rate.
+**Settings** contains playback speed and the number of AI updates per run.
+Choose **Once** for a single update, or 2, 5, 10 or 32 for repeated updates.
+**Stop updates** or hide the tab to prevent further requests. An in-flight
+request may still be billed and its result is discarded.
 
-Each score estimates peak effort on five levels from rest to maximum.
-The [planner](decision.js) converts the expected level (0 to 4) to a percentage
-with `Math.round(score * 25)` and validates all 32 values: eight core/head
-regions and twelve regions on each side. JavaScript maps them to joint ranges and
-applies local phase curves for the selected movement. The graph samples at
-20 Hz during playback. Hover a current percentage to inspect its planned peak.
-These are illustrative animation values, not measurements of human physiology.
+**Effort over time** shows the last four seconds of simulated motion.
+**AI scores** shows one column per update, with the newest outlined.
+**Change** is the difference from the previous score in percentage points.
+Hover a row to highlight that body part. After a run you can switch charts
+without using credits.
+
+## How it works
+
+One Copilot SDK [Decision API](https://blog.github.com/changelog/2026-12-12-decision-models-in-github-copilot-cli-and-sdk/)
+request to **Microsoft Decision 1.1** (`microsoft-decision-1-1`) scores the
+active parts. Repeated updates include the current movement, simulated mean
+effort and speed. The app never creates a chat session.
+
+The [planner](decision.js) converts each expected effort level (0 to 4)
+to a percentage with `Math.round(score * 25)`. The browser animates the
+result and samples effort at 20 Hz. The lower settings deliberately show 2,
+5 or 10 poses per cycle instead of continuous animation. This is a visual
+comparison, not a measurement of model speed or human physiology.
+
+The SDK's model request handler keeps one HTTP connection per origin available
+for up to 30 seconds between movements. The first request still starts the CLI,
+and the service or a proxy can close an idle connection earlier. No background
+pings or extra scoring requests are sent. Model HTTP requests use Node's TLS
+settings and the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environment variables.
+
+In a full-detail test with about 7.4 seconds between movements, the browser
+measured **469 ms for Run** and **439 ms for Jump**, down from 1,326 ms and
+1,343 ms before connection reuse. The first Walk took 2,795 ms including
+CLI startup. These are individual measurements, not guaranteed response times.
 
 ## Architecture
 
-![Motion32 sequence: the browser calls POST /plan/{move}. Node.js sends 32 score questions to Microsoft Decision 1.1 using client.decisions.ask(), converts the scores to percentages and returns the validated plan for local animation.](demo/motion32-sequence.png)
+![Motion32 sequence: the browser calls POST /plan/{move} with the X-Decisions count. Node.js asks Microsoft Decision 1.1 to score the selected regions, then returns the validated plan for local animation.](demo/motion32-sequence.png)
 
 [Editable Excalidraw source](demo/motion32-sequence.excalidraw)
 
 ## Decision API benchmark
 
 Only the opt-in [benchmark](benchmark.js) uses GPT. It compares the app's
-`client.decisions.ask()` path with the former `session.sendAndWait()` approach
-on `gpt-5.6-luna`, using the same Walk feedback for both.
+full 32-decision `client.decisions.ask()` path with the former `session.sendAndWait()`
+approach on `gpt-5.6-luna`, using the same Walk feedback for both.
 
 ![Two benchmark sequences: GPT creates a session and returns JSON. Microsoft Decision 1.1 answers 32 scoring questions without a session. Both paths validate the plan before stopping the timer.](demo/motion32-benchmark.png)
 
@@ -74,7 +91,8 @@ on `gpt-5.6-luna`, using the same Walk feedback for both.
 | **Mean** | **9,479.8 ms** | **479.1 ms** | **19.8x** |
 
 The timer includes session creation on the first GPT call and stops after
-validation. It excludes CLI startup, model discovery, HTTP and rendering.
+validation. It includes the upstream API call but excludes CLI startup,
+model discovery, the browser's localhost request and rendering.
 With the GPT session already open, the two follow-ups averaged **6,673 ms**
 versus **488 ms** for Decision (13.7x). Requests ran sequentially, alternating
 which API went first within each pair.

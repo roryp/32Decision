@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {moves, parts, pose, preview, validate} from "./motion.js";
+import {activeRegions, decisionCounts, moves, parts, pose, preview, regionPlan, validate} from "./motion.js";
 
 test("preserve model order and reject truncated, extra or invalid compact responses", () => {
   const plan = Array.from({length:32},(_,i)=>i);
@@ -24,6 +24,25 @@ test("movement cycles stay in frame and effort stays within each plan", () => {
           assert.ok(side.toe.y+f.offset<=427.001);
         }
       }
+    }
+  }
+});
+
+test("reduced control holds poses and leaves inactive regions unscored", () => {
+  for (const move of Object.keys(moves)) {
+    for (const count of decisionCounts) {
+      const regions = activeRegions(move,count);
+      const plan = regionPlan(regions,regions.map(i=>preview[i]));
+      const poses = new Set();
+      for (let i=0; i<120; i++) {
+        const {sides,effort} = pose(move,(i+.25)*Math.PI/60,plan);
+        assert.equal(effort.filter(v=>v!==null).length,count);
+        assert.ok(effort.every((v,j)=>plan[j]===null ? v===null : v>=0 && v<=plan[j]));
+        poses.add(sides.map(s=>`${s.ankle.x.toFixed(3)},${s.hand.y.toFixed(3)}`).join(";"));
+      }
+      assert.ok(poses.size>1,`${move} should move at ${count} decisions`);
+      if (count===32) assert.ok(poses.size>40);
+      else if (move==="Walk" || move==="Run") assert.equal(poses.size,count);
     }
   }
 });

@@ -2,7 +2,7 @@ import {createServer} from "node:http";
 import {readFile} from "node:fs/promises";
 import {decisionErrorKind} from "@microsoft/copilot-sdk";
 import {createClient, decisionPlan, movementContext} from "./decision.js";
-import {moves} from "./motion.js";
+import {activeRegions, decisionCounts, moves, parts} from "./motion.js";
 
 const client = createClient(process.argv[2]);
 const origin = "http://127.0.0.1:3232";
@@ -26,6 +26,9 @@ createServer(async (req, res) => {
     return res.writeHead(404).end();
   if (req.headers.origin !== origin || req.headers.host !== new URL(origin).host)
     return res.writeHead(403).end();
+  const requested = req.headers["x-decisions"] ?? String(parts.length);
+  const count = decisionCounts.find(n=>String(n)===requested);
+  if (!count) return res.writeHead(400).end("Invalid decision count.");
   const { "x-run":run, "x-effort":effort, "x-speed":speed } = req.headers;
   if (run !== undefined && (!/^[a-f0-9-]{36}$/.test(run) ||
       !/^(100|[0-9]{1,2})$/.test(effort) || ![".25",".5","1","1.5"].includes(speed)))
@@ -35,7 +38,7 @@ createServer(async (req, res) => {
   try {
     await client.start();
     const text = movementContext(move, run ? {effort,speed} : undefined);
-    const result = await decisionPlan(client,text);
+    const result = await decisionPlan(client,text,activeRegions(move,count));
     res.writeHead(200, {"Content-Type":"application/json"}).end(JSON.stringify(result));
   } catch (error) {
     console.error(error);

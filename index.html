@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Motion 32 · Copilot SDK</title>
+<title>Motion32 · Microsoft Decision 1.1</title>
 <script>
   (() => {
     const param = new URLSearchParams(window.location.search).get("scoutTheme");
@@ -101,13 +101,13 @@ footer{margin-top:16px;flex-wrap:wrap}
 <body>
 <main>
   <header>
-    <div class="row"><h1>Motion<span>32</span></h1><small>GitHub Copilot SDK</small></div>
+    <div class="row"><h1>Motion<span>32</span></h1><small>GitHub Copilot SDK · Decision API</small></div>
     <code>32 DECISIONS PER SDK REQUEST</code>
   </header>
   <nav aria-label="Movement planner">
     <div id="actions"></div>
     <select id="source" aria-label="Decision source">
-      <option>Copilot SDK</option><option>Local preview</option>
+      <option>Microsoft Decision 1.1</option><option>Local preview</option>
     </select>
     <button id="generate">Generate Walk</button>
   </nav>
@@ -257,9 +257,11 @@ function updateControls() {
   $("pause").textContent = paused ? "Play" : "Pause";
 }
 async function requestPlan(next, headers) {
+  const start = performance.now();
   const response = await fetch(`/plan/${next}`,{method:"POST",headers});
   if(!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`);
-  return response.json();
+  const {model,plan} = await response.json();
+  return {model,plan,ms:Math.round(performance.now()-start)};
 }
 const planner = document.querySelectorAll("nav button,nav select");
 let running = false;
@@ -283,14 +285,13 @@ $("live").onclick = async ()=>{
       const speed = $("speed").value;
       const effort = mean(pose(move,phase,plan).effort);
       $("status").textContent = `${latest} Request ${completed+1}/${limit}: ${effort}% effort at ${speed}×.`;
-      const start = performance.now();
       const result = await requestPlan(move,{"X-Run":run,"X-Effort":String(effort),"X-Speed":speed});
       if(!running) break;
       plan = result.plan;
       completed++;
       $("source").selectedIndex = 0;
-      $("origin").textContent = "COPILOT SDK";
-      latest = `${result.model} · ${completed}/${limit} updates · ${((performance.now()-start)/1000).toFixed(2)} s.`;
+      $("origin").textContent = "DECISION API";
+      latest = `${result.model} · ${completed}/${limit} updates · ${result.ms} ms.`;
     }
     $("status").textContent = `${latest} Live ${running ? "complete" : "stopped"}.`;
   } catch(error) {
@@ -305,13 +306,12 @@ $("live").onclick = async ()=>{
 };
 async function choose(next) {
   const local = $("source").selectedIndex===1;
-  const start = performance.now();
   const controls = [...planner,$("live")];
   controls.forEach(el=>el.disabled=true);
   try {
     let result;
     if(!local) {
-      $("status").textContent = `Planning ${next} with Copilot… Current motion continues.`;
+      $("status").textContent = `Planning ${next} with Microsoft Decision 1.1… Current motion continues.`;
       result = await requestPlan(next);
     }
     plan = local ? preview : result.plan;
@@ -319,9 +319,9 @@ async function choose(next) {
     phase = elapsed = 0;
     history.length = 0;
     paused = false;
-    $("origin").textContent = local ? "LOCAL PREVIEW" : "COPILOT SDK";
+    $("origin").textContent = local ? "LOCAL PREVIEW" : "DECISION API";
     $("status").textContent = local ? "Using local reference values. No model calls." :
-      `${result.model} · 32 decisions in ${((performance.now()-start)/1000).toFixed(1)} s. Hover a percentage to see its peak.`;
+      `${result.model} · 32 decisions in ${result.ms} ms. Hover a percentage to see its peak.`;
     render();
   } catch(error) {
     $("status").textContent = `${next}: ${error.message} Still showing ${move}.`;

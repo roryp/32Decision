@@ -1,32 +1,43 @@
-// Run with a visible Playwright page at http://127.0.0.1:3232/. Uses one Copilot request.
+// Run with a visible Playwright page and Motion32 on port 3232. Uses five Decision API calls.
 async function record(page, path = "motion32.webm") {
-  const size = await page.evaluate(() => {
+  const previous = page.viewportSize();
+  const size = {width:1120,height:750};
+  await page.setViewportSize(size);
+  await page.goto("http://127.0.0.1:3232/",{waitUntil:"domcontentloaded"});
+  await page.getByRole("button",{name:"Generate Walk",exact:true}).waitFor();
+  await page.evaluate(() => {
     if (document.visibilityState !== "visible") throw Error("Show the app first");
-    document.body.style.zoom = Math.min(1, innerHeight / 780, innerWidth / 1060);
-    return {width: innerWidth & ~1, height: innerHeight & ~1};
+    const height = document.querySelector("main").getBoundingClientRect().height;
+    document.body.style.zoom = Math.min(1,(innerHeight-6)/height);
   });
-  const source = page.getByRole("combobox",{name:"Decision source"});
-  await source.selectOption({label:"Local preview"});
-  const move = async name => {
-    await page.getByRole("button",{name,exact:true}).click();
-    if (await page.textContent("#title") !== name || await page.locator(".num").count() !== 32) throw Error(name);
-    await page.waitForTimeout(4000);
-  };
-  await move("Walk");
+  const timings = {};
   await page.screencast.start({path,size});
   try {
     await page.screencast.showActions();
-    await page.screencast.showChapter("32 body parts · Live effort");
-    await page.waitForTimeout(2300);
-    for (const name of ["Jump","Crouch","Reach","Run"]) await move(name);
-    await page.screencast.showChapter("Run · One Copilot SDK request");
-    await source.selectOption({label:"Copilot SDK"});
-    await page.locator("#generate:enabled").waitFor({timeout:27000});
-    if (await page.textContent("#origin") !== "COPILOT SDK") throw Error(await page.textContent("#status"));
-    await page.waitForTimeout(5200);
-    return await page.textContent("#status");
+    for (const move of ["Walk","Run","Jump","Crouch","Reach"]) {
+      const name = move === "Walk" ? "Generate Walk" : move;
+      const [response] = await Promise.all([
+        page.waitForResponse(r=>r.request().method()==="POST" && r.url().endsWith(`/plan/${move}`),{timeout:45000}),
+        page.getByRole("button",{name,exact:true}).click()
+      ]);
+      await page.locator("#generate:enabled").waitFor();
+      const status = await page.textContent("#status");
+      const time = status.match(/32 decisions in (\d+) ms/);
+      if (!response.ok() || !time || await page.textContent("#title") !== move ||
+          await page.textContent("#origin") !== "DECISION API") throw Error(`${move}: ${status}`);
+      const {model,plan} = await response.json();
+      const labels = await page.locator(".num").evaluateAll(nodes=>nodes.map(node=>node.title));
+      if (model !== "microsoft-decision-1-1" || plan.length !== 32 || labels.length !== 32 ||
+          plan.some((n,i)=>!Number.isInteger(n) || n<0 || n>100 || labels[i] !== `Peak plan: ${n}%`))
+        throw Error(`${move}: heat map does not match the Decision API response`);
+      timings[move] = Number(time[1]);
+      await page.screencast.showChapter(`${move} · 32 decisions in ${time[1]} ms`);
+      await page.waitForTimeout(4400);
+    }
+    return timings;
   } finally {
     await page.screencast.stop();
     await page.evaluate(()=>document.body.style.zoom="");
+    if (previous) await page.setViewportSize(previous);
   }
 }

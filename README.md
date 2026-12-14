@@ -1,10 +1,12 @@
 # Motion32
 
-[Watch the demo](demo/motion32.webm) · [Playwright recording script](demo/motion32.js)
-
 Motion32 uses **Microsoft Decision 1.1** (`microsoft-decision-1-1`) for every
 generated movement and live update. One Copilot SDK [Decision API](https://blog.github.com/changelog/2026-12-12-decision-models-in-github-copilot-cli-and-sdk/)
 call scores all 32 body regions. The app never creates a chat session.
+
+[![Motion32 walks, runs, jumps, crouches and reaches alongside a live heat map of all 32 body regions.](demo/motion32.webp)](demo/motion32.webm)
+
+[Watch the 44-second video (WebM)](demo/motion32.webm) · [Playwright recording script (five live calls)](demo/motion32.js)
 
 ## Run
 

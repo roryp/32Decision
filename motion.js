@@ -5,12 +5,11 @@ export const parts = ["Head", "Neck", "Chest", "Upper back", "Abs", "Lower back"
 export const moves = { Walk: 0.88, Run: 1.45, Jump: 0.66, Crouch: 0.36, Reach: 0.4 };
 
 export function validate(plan) {
-  const values = parts.map(part => plan?.[part]);
-  if (values.some(v => !Number.isInteger(v) || v < 0 || v > 100) ||
-      Object.keys(plan).length !== parts.length) {
-    throw new Error("Expected exactly 32 named effort values from 0 to 100.");
+  if (!Array.isArray(plan) || plan.length !== parts.length ||
+      plan.some(v => !Number.isInteger(v) || v < 0 || v > 100)) {
+    throw new Error("Expected exactly 32 effort values from 0 to 100.");
   }
-  return values;
+  return plan;
 }
 
 export const preview = [25, 35, 43, 46, 60, 55, 72, 77,

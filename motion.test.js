@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {moves, parts, pose, preview, validate} from "./motion.js";
 
-test("map by name, reject missing, extra and invalid model decisions", () => {
-  const plan = Object.fromEntries(parts.map((key,i)=>[key,i]).reverse());
-  assert.deepEqual(validate(plan), Array.from({length:32},(_,i)=>i));
-  for (const Head of [undefined, -1, 101, 5.5, "10"]) {
-    assert.throws(()=>validate({...plan,Head}));
+test("preserve model order and reject truncated, extra or invalid compact responses", () => {
+  const plan = Array.from({length:32},(_,i)=>i);
+  assert.deepEqual(validate(plan),plan);
+  for (const value of [undefined, -1, 101, 5.5, "10"]) {
+    assert.throws(()=>validate([value,...plan.slice(1)]));
   }
-  assert.throws(()=>validate({...plan,extra:1}));
+  for (const invalid of [null, {}, plan.slice(1), [...plan,1]]) assert.throws(()=>validate(invalid));
 });
 
 test("movement cycles stay in frame and effort stays within each plan", () => {

@@ -102,7 +102,7 @@ footer{margin-top:16px;flex-wrap:wrap}
 <main>
   <header>
     <div class="row"><h1>Motion<span>32</span></h1><small>GitHub Copilot SDK</small></div>
-    <code>01 REQUEST &nbsp;→&nbsp; 32 DECISIONS</code>
+    <code>32 DECISIONS PER SDK REQUEST</code>
   </header>
   <nav aria-label="Movement planner">
     <div id="actions"></div>
@@ -114,6 +114,13 @@ footer{margin-top:16px;flex-wrap:wrap}
   <div class="grid">
     <article id="stage">
       <section><h2 id="title">Walk</h2><code id="origin">LOCAL PREVIEW</code></section>
+      <section style="margin-top:12px">
+        <button id="live">Start live SDK</button>
+        <select id="limit" aria-label="Live request limit">
+          <option value="2">2 calls</option><option value="5">5 calls</option><option value="10">10 calls</option>
+        </select>
+      </section>
+      <small>Uses Copilot credits. Adjust speed to guide the next update.</small>
       <canvas id="body" width="740" height="940" aria-label="Animated mannequin colored by simulated effort"></canvas>
       <section id="controls">
         <button id="pause">Pause</button>
@@ -221,8 +228,9 @@ function plot(values) {
     numbers[i].textContent = v+"%";
     numbers[i].title = `Peak plan: ${plan[i]}%`;
   });
-  $("mean").textContent = Math.round(values.reduce((a,b)=>a+b)/32)+"%";
+  $("mean").textContent = mean(values)+"%";
 }
+const mean = values => Math.round(values.reduce((a,b)=>a+b)/values.length);
 function render() {
   const frame = pose(move,phase,plan);
   draw(frame);
@@ -248,18 +256,63 @@ function updateControls() {
   $("generate").hidden = $("source").selectedIndex===1;
   $("pause").textContent = paused ? "Play" : "Pause";
 }
+async function requestPlan(next, headers) {
+  const response = await fetch(`/plan/${next}`,{method:"POST",headers});
+  if(!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`);
+  return response.json();
+}
+const planner = document.querySelectorAll("nav button,nav select");
+let running = false;
+$("live").onclick = async ()=>{
+  if(running) {
+    running = false;
+    $("live").disabled = true;
+    $("status").textContent = "Stopping after the current request. No further calls.";
+    return;
+  }
+  running = true;
+  paused = false;
+  updateControls();
+  const limit = Number($("limit").value), run = crypto.randomUUID();
+  const controls = [...planner,$("limit"),$("pause")];
+  controls.forEach(el=>el.disabled=true);
+  $("live").textContent = "Stop live";
+  let completed = 0, latest = "";
+  try {
+    while(running && completed < limit) {
+      const speed = $("speed").value;
+      const effort = mean(pose(move,phase,plan).effort);
+      $("status").textContent = `${latest} Request ${completed+1}/${limit}: ${effort}% effort at ${speed}×.`;
+      const start = performance.now();
+      const result = await requestPlan(move,{"X-Run":run,"X-Effort":String(effort),"X-Speed":speed});
+      if(!running) break;
+      plan = result.plan;
+      completed++;
+      $("source").selectedIndex = 0;
+      $("origin").textContent = "COPILOT SDK";
+      latest = `${result.model} · ${completed}/${limit} updates · ${((performance.now()-start)/1000).toFixed(2)} s.`;
+    }
+    $("status").textContent = `${latest} Live ${running ? "complete" : "stopped"}.`;
+  } catch(error) {
+    $("status").textContent = `Live stopped after ${completed} updates: ${error.message}`;
+  } finally {
+    running = false;
+    controls.forEach(el=>el.disabled=false);
+    $("live").disabled = false;
+    $("live").textContent = "Start live SDK";
+    updateControls();
+  }
+};
 async function choose(next) {
   const local = $("source").selectedIndex===1;
   const start = performance.now();
-  const controls = document.querySelectorAll("nav button,nav select");
+  const controls = [...planner,$("live")];
   controls.forEach(el=>el.disabled=true);
   try {
     let result;
     if(!local) {
       $("status").textContent = `Planning ${next} with Copilot… Current motion continues.`;
-      const response = await fetch(`/plan/${next}`,{method:"POST"});
-      if(!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`);
-      result = await response.json();
+      result = await requestPlan(next);
     }
     plan = local ? preview : result.plan;
     move = next;
@@ -286,6 +339,9 @@ for(const name of Object.keys(moves)){
 $("generate").onclick = ()=>choose(move);
 $("source").onchange = ()=>choose(move);
 $("pause").onclick = ()=>{paused=!paused;updateControls()};
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden && running) $("live").click();
+});
 window.onresize = ()=>draw(pose(move,phase,plan));
 updateControls();
 requestAnimationFrame(animate);
